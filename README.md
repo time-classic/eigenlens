@@ -1,6 +1,6 @@
 # EigenLens — Interactive Linear Algebra & AI Geometric Lab
 
-> Built for **ForgeHacks December 2026** (`AI + Education` track).
+> **Live Demo**: https://eigenlens.vercel.app · Built for **ForgeHacks December 2026** (`AI + Education` track).
 
 **EigenLens** turns abstract 2×2 matrices into tactile, 60fps geometric intuition—pairing a **deterministic client-side mathematical engine** (exact eigen-decomposition, signed area determinant, rank/nullspace detection, and continuous 3-step SVD animation) with a **DeepSeek AI geometric tutor** that bridges natural language and rigorous linear algebra without arithmetic hallucinations.
 
