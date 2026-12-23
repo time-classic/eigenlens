@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import {
   Matrix2,
+  analyzeComposition,
   analyzeMatrix,
+  evaluateCompositionAnimation,
   evaluateSVDAnimation,
   multiplyMatrices,
   multiplyMatrixVec,
@@ -90,4 +92,35 @@ const rank1 = analyzeMatrix({ a: 1, b: 1, c: 1, d: 1 });
 assert.equal(rank1.rank, 1);
 assert.equal(rank1.isSingular, true);
 
-console.log(`All ${TEST_MATRICES.length} matrix suites passed (SVD, animation endpoints, eigenpairs, regimes).`);
+// Composition & Non-Commutativity tests
+const rot90: Matrix2 = { a: 0, b: -1, c: 1, d: 0 };
+const shearX: Matrix2 = { a: 1, b: 1, c: 0, d: 1 };
+const compNonComm = analyzeComposition(rot90, shearX);
+assert.equal(compNonComm.commutes, false);
+assert.ok(compNonComm.commutatorNorm > 0.5, "Rot90 and Shear must not commute");
+assertClose(
+  compNonComm.ba.a * compNonComm.ba.d - compNonComm.ba.b * compNonComm.ba.c,
+  compNonComm.detProduct,
+  1e-5,
+  "det(BA) == det(B)*det(A)"
+);
+assertClose(
+  compNonComm.ab.a * compNonComm.ab.d - compNonComm.ab.b * compNonComm.ab.c,
+  compNonComm.detProduct,
+  1e-5,
+  "det(AB) == det(A)*det(B)"
+);
+
+const compStart = evaluateCompositionAnimation(rot90, shearX, 0);
+const compMid = evaluateCompositionAnimation(rot90, shearX, 0.5);
+const compEnd = evaluateCompositionAnimation(rot90, shearX, 1);
+assertMatrixClose(compStart.matrix, { a: 1, b: 0, c: 0, d: 1 }, 1e-6, "Compose t=0");
+assertMatrixClose(compMid.matrix, rot90, 1e-6, "Compose t=0.5 == first");
+assertMatrixClose(compEnd.matrix, compNonComm.ba, 1e-6, "Compose t=1 == second*first");
+
+const rot30: Matrix2 = { a: Math.cos(Math.PI / 6), b: -Math.sin(Math.PI / 6), c: Math.sin(Math.PI / 6), d: Math.cos(Math.PI / 6) };
+const rot60: Matrix2 = { a: Math.cos(Math.PI / 3), b: -Math.sin(Math.PI / 3), c: Math.sin(Math.PI / 3), d: Math.cos(Math.PI / 3) };
+const compComm = analyzeComposition(rot30, rot60);
+assert.equal(compComm.commutes, true);
+
+console.log(`All ${TEST_MATRICES.length} matrix suites + composition tests passed.`);

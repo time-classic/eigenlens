@@ -38,9 +38,9 @@ export const MATRIX_PRESETS: MatrixPreset[] = [
     id: "rotation-45",
     name: "45° Pure Rotation",
     shortLabel: "45° Rot",
-    matrix: { a: 0.71, b: -0.71, c: 0.71, d: 0.71 },
+    matrix: { a: 0.7071, b: -0.7071, c: 0.7071, d: 0.7071 },
     badge: "Complex λ",
-    description: "Turns the entire plane counter-clockwise by 45° with det ≈ +1.",
+    description: "Turns the entire plane counter-clockwise by 45° with det = +1.",
     intuition:
       "Every nonzero vector changes direction, so no real line maps back onto itself. That geometric impossibility is exactly why the eigenvalues are complex conjugates!",
     realWorldLink: "2D/3D camera rigs, robotics kinematics, and Fourier phase shifts.",
@@ -184,5 +184,58 @@ export const BUILTIN_CHALLENGES: GeometricChallenge[] = [
           : `|b − c| = ${diff.toFixed(2)} (need < 0.08), |b| = ${offDiag.toFixed(2)} (need > 0.4)`,
       };
     },
+  },
+];
+
+export interface CompositionPreset {
+  id: string;
+  name: string;
+  matrixA: Matrix2;
+  matrixB: Matrix2;
+  labelA: string;
+  labelB: string;
+  takeaway: string;
+}
+
+export const COMPOSITION_PRESETS: CompositionPreset[] = [
+  {
+    id: "rot-shear",
+    name: "90° Rot + Shear",
+    matrixA: { a: 0, b: -1, c: 1, d: 0 },
+    matrixB: { a: 1, b: 1, c: 0, d: 1 },
+    labelA: "Rotate 90°",
+    labelB: "Shear (k=1)",
+    takeaway:
+      "Rotating first then shearing horizontally tilts the vertical house sideways; shearing first then rotating tilts it along a completely different axis.",
+  },
+  {
+    id: "reflect-rot",
+    name: "Reflect + 45° Rot",
+    matrixA: { a: 0, b: 1, c: 1, d: 0 },
+    matrixB: { a: 0.7071, b: -0.7071, c: 0.7071, d: 0.7071 },
+    labelA: "Mirror y=x",
+    labelB: "Rotate 45°",
+    takeaway:
+      "Reflections reverse clock-wise sense: rotating before vs after a mirror flip rotates in opposite directions!",
+  },
+  {
+    id: "stretch-rot",
+    name: "Stretch + 45° Rot",
+    matrixA: { a: 2, b: 0, c: 0, d: 0.5 },
+    matrixB: { a: 0.7071, b: -0.7071, c: 0.7071, d: 0.7071 },
+    labelA: "Scale (2, 0.5)",
+    labelB: "Rotate 45°",
+    takeaway:
+      "Scaling x/y first then rotating produces a tilted skinny ellipse; rotating first then scaling squashes along the horizontal/vertical axes instead.",
+  },
+  {
+    id: "two-rotations",
+    name: "30° + 60° Rot (Commutes)",
+    matrixA: { a: 0.866, b: -0.5, c: 0.5, d: 0.866 },
+    matrixB: { a: 0.5, b: -0.866, c: 0.866, d: 0.5 },
+    labelA: "Rotate 30°",
+    labelB: "Rotate 60°",
+    takeaway:
+      "2D rotations share the same origin axis and ALWAYS commute (SO(2) is abelian): B·A and A·B land on the exact same 90° house!",
   },
 ];

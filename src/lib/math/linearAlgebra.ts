@@ -378,6 +378,85 @@ export function evaluateSVDAnimation(svd: SVDAnalysis, tRaw: number): SVDStageSt
   };
 }
 
+export interface CompositionStageState {
+  matrix: Matrix2;
+  stage: 1 | 2;
+  stageLabel: string;
+  stageProgress: number;
+}
+
+export interface CompositionAnalysis {
+  ba: Matrix2; // B * A (apply A first, then B)
+  ab: Matrix2; // A * B (apply B first, then A)
+  commutator: Matrix2; // BA - AB
+  commutatorNorm: number; // Frobenius norm ||BA - AB||_F
+  commutes: boolean;
+  detA: number;
+  detB: number;
+  detProduct: number;
+}
+
+/**
+ * Evaluates a continuous 2-stage composition animation for applying `first` then `second`
+ * (representing the product `second * first`) over t in [0, 1]:
+ * Stage 1 [0, 0.5]: I -> first
+ * Stage 2 [0.5, 1]: first -> second * first
+ */
+export function evaluateCompositionAnimation(
+  first: Matrix2,
+  second: Matrix2,
+  tRaw: number,
+  firstName = "A",
+  secondName = "B"
+): CompositionStageState {
+  const t = clamp(tRaw, 0, 1);
+  if (t <= 0.5) {
+    const u = t * 2;
+    return {
+      matrix: lerpMatrix(IDENTITY_MATRIX, first, u),
+      stage: 1,
+      stageLabel: `1. Apply ${firstName}`,
+      stageProgress: u,
+    };
+  }
+
+  const u = (t - 0.5) * 2;
+  const secondPartial = lerpMatrix(IDENTITY_MATRIX, second, u);
+  return {
+    matrix: multiplyMatrices(secondPartial, first),
+    stage: 2,
+    stageLabel: `2. Apply ${secondName} (${secondName}·${firstName})`,
+    stageProgress: u,
+  };
+}
+
+export function analyzeComposition(a: Matrix2, b: Matrix2): CompositionAnalysis {
+  const ba = multiplyMatrices(b, a);
+  const ab = multiplyMatrices(a, b);
+  const commutator: Matrix2 = {
+    a: cleanZero(ba.a - ab.a, 1e-8),
+    b: cleanZero(ba.b - ab.b, 1e-8),
+    c: cleanZero(ba.c - ab.c, 1e-8),
+    d: cleanZero(ba.d - ab.d, 1e-8),
+  };
+  const commutatorNorm = cleanZero(
+    Math.hypot(commutator.a, commutator.b, commutator.c, commutator.d),
+    1e-8
+  );
+  const detA = cleanZero(a.a * a.d - a.b * a.c, 1e-8);
+  const detB = cleanZero(b.a * b.d - b.b * b.c, 1e-8);
+  return {
+    ba,
+    ab,
+    commutator,
+    commutatorNorm,
+    commutes: commutatorNorm < 1e-2,
+    detA,
+    detB,
+    detProduct: cleanZero(detA * detB, 1e-8),
+  };
+}
+
 function classifyRegime(
   m: Matrix2,
   det: number,

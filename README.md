@@ -6,7 +6,9 @@
 
 ## Key Features
 
-- **Direct 60fps Canvas Manipulation**: Drag transformed basis vectors $\hat{i}'$ and $\hat{j}'$ directly on a 3Blue1Brown-inspired coordinate plane and watch the warped grid, signed determinant parallelogram, SVD ellipse, and eigenvector span lines update instantaneously.
+- **Direct 60fps Canvas Manipulation**: Drag transformed basis vectors $\hat{i}'$ and $\hat{j}'$ directly on a 3Blue1Brown-inspired coordinate plane and watch the warped grid, signed determinant parallelogram, SVD ellipse, asymmetric reference house, and eigenvector span lines update instantaneously.
+- **Asymmetric Reference Figure Overlay**: A built-in asymmetric house (right chimney, pennant flag, left door) sits inside the unit square—making orientation flips ($\det < 0$ turning rose-red and mirrored), shears, and rotations unmistakable at a glance.
+- **Matrix Composition & Non-Commutativity Lab (`B·A vs A·B`)**: Animate two-stage transformations (`Apply A → Apply B` vs `Apply B → Apply A`) alongside an orange dashed ghost silhouette of the reversed order, live commutator norm $\|BA - AB\|_F$, and multiplicative determinant verification $\det(BA) = \det(B)\det(A) = \det(AB)$.
 - **3-Step Geometric SVD Animation ($A = U\Sigma V^\top$)**: Scrub or animate any matrix through its exact three-stage decomposition — `1. Align axes (Vᵀ)` → `2. Stretch / Squash (Σ)` → `3. Final Rotation (U)` — including clean handling of reflections ($\det < 0$) and rank-1 collapses.
 - **Eigenvector Lock Discovery**: Turn on the draggable purple probe vector $\mathbf{v}$ and sweep it around the plane; when $A\mathbf{v}$ aligns with $\mathbf{v}$, EigenLens triggers a live **Eigenvector Lock** indicator.
 - **DeepSeek AI Geometric Tutor (Anti-Hallucination Architecture)**:
