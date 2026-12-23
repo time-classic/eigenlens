@@ -11,6 +11,46 @@ import {
 const DEFAULT_BASE_URL = "https://api.deepseek.com";
 const DEFAULT_MODEL = "deepseek-chat";
 
+// Lightweight per-IP sliding-window rate limiter to protect the server-side API key
+const RATE_WINDOW_MS = 60_000;
+const MAX_REQUESTS_PER_WINDOW = 15;
+const MAX_TRACKED_IPS = 500;
+const ipBuckets = new Map<string, number[]>();
+
+function getClientIp(req: NextRequest): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0].trim() || "unknown";
+  }
+  return req.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+function checkRateLimit(ip: string, now = Date.now()): { allowed: boolean; retryAfterSec: number } {
+  const cutoff = now - RATE_WINDOW_MS;
+  const existing = ipBuckets.get(ip) ?? [];
+  const recent = existing.filter((ts) => ts > cutoff);
+
+  if (recent.length >= MAX_REQUESTS_PER_WINDOW) {
+    ipBuckets.set(ip, recent);
+    const oldest = recent[0] ?? now;
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + RATE_WINDOW_MS - now) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+
+  recent.push(now);
+  ipBuckets.set(ip, recent);
+
+  if (ipBuckets.size > MAX_TRACKED_IPS) {
+    for (const [key, timestamps] of ipBuckets) {
+      const pruned = timestamps.filter((ts) => ts > cutoff);
+      if (pruned.length === 0) ipBuckets.delete(key);
+      else ipBuckets.set(key, pruned);
+    }
+  }
+
+  return { allowed: true, retryAfterSec: 0 };
+}
+
 function sanitizeApiKey(raw?: string | null): string {
   if (!raw) return "";
   return raw
@@ -61,7 +101,7 @@ function getDeepSeekConfig(req: NextRequest) {
     ? baseUrl
     : `${baseUrl}/chat/completions`;
 
-  return { apiKey, baseUrl, endpoint, model };
+  return { apiKey, baseUrl, endpoint, model, isUsingUserKey: Boolean(userKey) };
 }
 
 export async function GET() {
@@ -90,7 +130,7 @@ export async function POST(req: NextRequest) {
     const { action, prompt = "", matrix } = parsed.data;
     actionTag = action;
 
-    const { apiKey, endpoint, model } = getDeepSeekConfig(req);
+    const { apiKey, endpoint, model, isUsingUserKey } = getDeepSeekConfig(req);
     const analysis = analyzeMatrix(matrix);
 
     // If no DeepSeek key is configured, serve the deterministic local Demo Engine cleanly.
@@ -108,6 +148,32 @@ export async function POST(req: NextRequest) {
         notice: "Running in local Demo Engine mode. Add DEEPSEEK_API_KEY (or click API Key) for live DeepSeek reasoning.",
       };
       return NextResponse.json(payload);
+    }
+
+    // Apply lightweight per-IP rate limit only when using the shared server-side key
+    if (!isUsingUserKey) {
+      const clientIp = getClientIp(req);
+      const { allowed, retryAfterSec } = checkRateLimit(clientIp);
+      if (!allowed) {
+        metric("eigenlens.ai.requests", 1, {
+          action,
+          provider: "deepseek",
+          outcome: "rate_limited",
+        });
+        const demoResult =
+          action === "prompt-to-matrix" && prompt.trim().length > 0
+            ? buildDemoPromptToMatrix(prompt)
+            : buildDemoExplanation(matrix);
+        const payload: TutorApiResponse = {
+          result: demoResult,
+          source: "demo",
+          model: "deterministic-math-engine",
+          notice: `Rate limit reached (${MAX_REQUESTS_PER_WINDOW} AI calls/min) — showing local Demo Engine. Live AI resets in ~${retryAfterSec}s.`,
+        };
+        return NextResponse.json(payload, {
+          headers: { "Retry-After": String(retryAfterSec) },
+        });
+      }
     }
 
     providerTag = "deepseek";
